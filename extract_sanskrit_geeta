@@ -1,0 +1,42 @@
+import requests
+from bs4 import BeautifulSoup
+
+url = "https://vedabase.io/en/library/bg/4/advanced-view/#bb181"
+
+response = requests.get(url)
+response.raise_for_status()
+html = response.text
+
+soup = BeautifulSoup(html, "html.parser")
+
+# Find all h2 tags that contain text links (TEXT xx)
+text_headers = soup.find_all('h2', class_="text-center em:leading-5 em:text-3xl em:mt-3 em:mb-3")
+
+for header in text_headers:
+    # Extract text number (e.g., TEXT 20, TEXT 12)
+    a_tag = header.find('a', class_="text-vb-link hover:underline")
+    if not a_tag:
+        continue
+    text_number = a_tag.text.strip()
+
+    # Parent div wrapping h2
+    parent_div = header.find_parent("div", class_="em:mb-4 em:leading-8 em:text-base s-justify copy user-select-text")
+
+    # Find the next sibling div with class 'av-devanagari'
+    sanskrit_div = None
+    for sibling in parent_div.find_next_siblings():
+        if 'av-devanagari' in (sibling.get('class') or []):
+            sanskrit_div = sibling
+            break
+    if not sanskrit_div:
+        continue  # No Sanskrit div found; skip
+
+    # Find the inner div containing the Sanskrit lines
+    text_container = sanskrit_div.find('div', id=lambda x: x and x.startswith('bb'))
+    if not text_container:
+        continue
+
+    # Get Sanskrit text lines separated by newline
+    sanskrit_text = text_container.get_text(separator="\n", strip=True)
+
+    print(f"{text_number}:\n{sanskrit_text}\n{'-'*40}\n")
